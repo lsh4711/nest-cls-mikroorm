@@ -3,15 +3,11 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { MySqlDriver } from '@mikro-orm/mysql';
-import { ClsModule } from 'nestjs-cls';
-import { TransactionalAdapterMikroOrm } from './TransactionalAdapterMikroOrm';
+import { TransactionalModule } from './transactional/transactional.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
-    ClsModule.forRoot({
-      global: true,
-      plugins: [TransactionalAdapterMikroOrm.initPlugin()],
-    }),
     MikroOrmModule.forRoot({
       entities: ['./dist/entity'],
       entitiesTs: ['./src/entity'],
@@ -20,6 +16,8 @@ import { TransactionalAdapterMikroOrm } from './TransactionalAdapterMikroOrm';
       driver: MySqlDriver,
       debug: ['query', 'query-params'],
     }),
+    EventEmitterModule.forRoot(),
+    TransactionalModule,
   ],
   controllers: [AppController],
   providers: [AppService],

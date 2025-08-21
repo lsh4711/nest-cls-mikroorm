@@ -6,6 +6,8 @@ import {
 } from '@nestjs-cls/transactional';
 import { ClsPlugin } from 'nestjs-cls';
 
+import { TxEventEmitterSingleton } from './TxEventEmitter';
+
 export class TransactionalAdapterMikroOrm
   implements
     TransactionalAdapter<EntityManager, EntityManager, TransactionOptions>
@@ -34,16 +36,31 @@ export class TransactionalAdapterMikroOrm
         throw new Error('@Transactional() should be use with async functions');
       }
 
-      const ctx = em.getTransactionContext<EntityManager>();
+      const txEventEmitter = TxEventEmitterSingleton.singleton();
+      const tx = em.getTransactionContext<EntityManager>();
 
       em.resetTransactionContext();
 
-      return em
-        .transactional((client) => {
+      const callback = async () => {
+        const promise = em.transactional((client) => {
           setClient(client);
           return fn();
-        }, options)
-        .finally(() => em.setTransactionContext(ctx));
+        }, options);
+
+        return promise
+          .then((r) => {
+            txEventEmitter.onTxSuccess();
+            return r;
+          })
+          .catch((e) => {
+            txEventEmitter.onTxFailed();
+            throw e;
+          });
+      };
+
+      return txEventEmitter
+        .runWithEventQueue(callback)
+        .finally(() => em.setTransactionContext(tx));
     },
     getFallbackInstance: () => em,
   });
